@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.1](https://github.com/thin-edge/tedge-dot/compare/0.1.0...0.1.1) (2026-12-11)
+
+
+### Features
+
+* **opcua:** warn about node ids without a namespace table ([0148c0c](https://github.com/thin-edge/tedge-dot/commit/0148c0c75640a7270883db1f17f2dc0fd369622a))
+* **opcua:** warn about node ids without a namespace table ([192eed4](https://github.com/thin-edge/tedge-dot/commit/192eed4676dfef652b6752d81bf142392ea394d0))
+
+
+### Bug Fixes
+
+* **packaging:** drop tedge refresh-bridges from postinstall ([f5ddb7c](https://github.com/thin-edge/tedge-dot/commit/f5ddb7cfe99485a550fbf26b71b9de4424d6950b))
+* **packaging:** drop tedge refresh-bridges from postinstall ([b3e7e9b](https://github.com/thin-edge/tedge-dot/commit/b3e7e9bd076112dd9c7943bce359e81d1abc5be7)), closes [#181](https://github.com/thin-edge/tedge-dot/issues/181)
+
 ## [0.1.0](https://github.com/thin-edge/tedge-dot/compare/0.0.23...0.1.0) (2026-12-10)
 
 
