@@ -17,6 +17,8 @@ export interface PendingFile {
   entryId?: string;
   /** Shown above the editor until the file is saved, e.g. where the changes came from. */
   note?: string;
+  /** For a file on a gateway's OT connectors tab: its type. The tab takes `text` as a change. */
+  tabType?: string;
 }
 
 /**
@@ -34,7 +36,7 @@ export class PendingFileService {
 
   /** A new file, if one was handed. */
   take(): PendingFile | undefined {
-    if (this.pending?.entryId !== undefined) {
+    if (this.pending?.entryId !== undefined || this.pending?.tabType !== undefined) {
       return undefined;
     }
     const file = this.pending;
@@ -45,6 +47,16 @@ export class PendingFileService {
   /** Changes to the saved entry `entryId`, if they were handed. */
   takeFor(entryId: string): PendingFile | undefined {
     if (this.pending?.entryId !== entryId) {
+      return undefined;
+    }
+    const file = this.pending;
+    this.pending = undefined;
+    return file;
+  }
+
+  /** Changes to the file of `type` on a gateway's tab, if they were handed. */
+  takeForTab(type: string): PendingFile | undefined {
+    if (this.pending?.tabType !== type) {
       return undefined;
     }
     const file = this.pending;

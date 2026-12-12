@@ -915,6 +915,19 @@ export class NamespacePickerComponent {
   private handBack(text: string, what?: string, keptLayout = true): void {
     const context = this.context();
     if (!context) return;
+    if (context.tabType && context.gatewayId) {
+      // Back to the gateway's tab, where the text becomes a change to the file.
+      this.pending.hand({
+        kind: context.kind,
+        fileName: context.fileName,
+        text,
+        tabType: context.tabType,
+        note: what ? `${what}${keptLayout ? '' : ' The file could not keep its layout and comments, so it was written anew; check it before installing.'}` : undefined,
+      });
+      this.pickerContext.clear();
+      void this.router.navigate(['/device', context.gatewayId, 'ot-connectors'], { queryParams: { file: context.tabType } });
+      return;
+    }
     this.pending.hand({
       kind: context.kind,
       entryId: context.entryId,

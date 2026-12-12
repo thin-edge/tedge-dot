@@ -27,6 +27,8 @@ export interface PickerContext {
   device?: string;
   /** The gateway the editor was opened for, so it comes back with it. */
   gatewayId?: string;
+  /** Opened from that gateway's OT connectors tab for the file of this type: the picker returns there. */
+  tabType?: string;
 }
 
 /** The part of a stored namespace file these helpers need. */

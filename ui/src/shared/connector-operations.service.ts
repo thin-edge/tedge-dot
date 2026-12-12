@@ -25,6 +25,7 @@ import {
 } from './naming';
 import { gatewaysQuery, groupsQuery, libraryEntriesQuery, managedEntriesQuery } from './queries';
 import { type RegistrationSteps, registerFiles } from './register-flow';
+import { sendThroughUpload } from './uploads';
 import { waitForOperation } from './wait';
 
 export { RegistrationCancelled } from './register-flow';
@@ -243,23 +244,33 @@ export class ConnectorOperationsService {
     return { id: String(event.id), text: await response.text() };
   }
 
-  /** Uploads the new list, sends it to the gateway, waits for the result, and removes the upload. */
+  /**
+   * Uploads the new list, sends it to the gateway and waits for the result. The upload goes once
+   * the send succeeded or failed, and stays while it is pending, so that a gateway that picks it
+   * up later still finds it (see uploads.ts).
+   */
   private async sendRegistrationList(device: IManagedObject, text: string): Promise<void> {
-    const file = new File([text], 'tedge-configuration-plugin.toml', { type: 'text/plain' });
-    const { data: binary } = await this.binaries.create(file);
-    const binaryId = required(binary.id, 'upload');
-    try {
-      const operation = this.repository.getDownloadConfigurationFileOperation(device, REGISTRATION_TYPE, {
-        name: 'tedge-configuration-plugin.toml',
-        time: new Date().toISOString(),
-        binaryUrl: binary.self,
-      });
-      const { data: created } = await this.operations.create(operation);
-      const sendId = required(created.id, 'operation');
-      await waitForOperation(async () => (await this.operations.detail(sendId)).data, 'Sending the list of managed files');
-    } finally {
-      await this.binaries.delete(binaryId).catch(() => undefined);
-    }
+    await sendThroughUpload(
+      {
+        upload: async () => {
+          const file = new File([text], 'tedge-configuration-plugin.toml', { type: 'text/plain' });
+          const { data: binary } = await this.binaries.create(file);
+          return { id: String(required(binary.id, 'upload')), url: binary.self ?? '' };
+        },
+        send: async url => {
+          const operation = this.repository.getDownloadConfigurationFileOperation(device, REGISTRATION_TYPE, {
+            name: 'tedge-configuration-plugin.toml',
+            time: new Date().toISOString(),
+            binaryUrl: url,
+          });
+          const { data: created } = await this.operations.create(operation);
+          return String(required(created.id, 'operation'));
+        },
+        get: async id => (await this.operations.detail(id)).data,
+        remove: async id => void (await this.binaries.delete(id)),
+      },
+      'Sending the list of managed files'
+    );
   }
 }
 

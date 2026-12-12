@@ -1,6 +1,47 @@
-import { gatewaysQuery, groupsQuery, libraryEntriesQuery, managedEntriesQuery, namespaceFilesQuery, queryValue, scanGatewaysQuery } from './queries';
+import {
+  entryPickerQuery,
+  gatewaysQuery,
+  groupsQuery,
+  libraryEntriesQuery,
+  managedEntriesQuery,
+  namespaceFilesQuery,
+  queryValue,
+  scanGatewaysQuery,
+} from './queries';
 
 describe('queries', () => {
+  it('lists the entries of one type for a picker, newest first', () => {
+    expect(entryPickerQuery({ type: 'tedge-dot-opcua-pump', deviceType: 'thin-edge.io' })).toBe(
+      "$filter=(type eq 'c8y_ConfigurationDump' and configurationType eq 'tedge-dot-opcua-pump'" +
+        " and (not(has(deviceType)) or deviceType eq 'thin-edge.io')) $orderby=lastUpdated desc"
+    );
+  });
+
+  it('lists entries of any device type for a gateway without one, as Device Management does', () => {
+    expect(entryPickerQuery({ type: 'tedge-dot-opcua-pump' })).toBe(
+      "$filter=(type eq 'c8y_ConfigurationDump' and configurationType eq 'tedge-dot-opcua-pump') $orderby=lastUpdated desc"
+    );
+  });
+
+  it('lists connector files without point libraries, and a protocol\'s libraries', () => {
+    expect(entryPickerQuery({ kind: 'connector', deviceType: 'thin-edge.io' })).toBe(
+      "$filter=(type eq 'c8y_ConfigurationDump' and configurationType eq 'tedge-dot-*'" +
+        " and not(configurationType eq 'tedge-dot-points.*')" +
+        " and (not(has(deviceType)) or deviceType eq 'thin-edge.io')) $orderby=lastUpdated desc"
+    );
+    expect(entryPickerQuery({ kind: 'library', protocol: 'modbus', deviceType: 'thin-edge.io' })).toBe(
+      "$filter=(type eq 'c8y_ConfigurationDump' and configurationType eq 'tedge-dot-points.modbus.*'" +
+        " and (not(has(deviceType)) or deviceType eq 'thin-edge.io')) $orderby=lastUpdated desc"
+    );
+  });
+
+  it('searches the picker by name, with the term kept inside its quotes', () => {
+    expect(entryPickerQuery({ type: 'tedge-dot-line-3', deviceType: 'thin-edge.io' }, " hall' 2 ")).toBe(
+      "$filter=(type eq 'c8y_ConfigurationDump' and configurationType eq 'tedge-dot-line-3'" +
+        " and (not(has(deviceType)) or deviceType eq 'thin-edge.io') and name eq '*hall 2*') $orderby=lastUpdated desc"
+    );
+  });
+
   it('keeps a search term inside its quotes', () => {
     expect(queryValue("a' or name eq '*")).toBe('a or name eq *');
     expect(queryValue('a\\')).toBe('a');

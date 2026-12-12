@@ -10,12 +10,36 @@ export function queryValue(term: string): string {
   return term.replace(/[\\']/g, '');
 }
 
-/**
- * Repository entries of connector files and point libraries, by name. The query language has no
- * "does not start with", so callers tell the two kinds apart with `entriesOfKind`.
- */
+/** Repository entries of connector files and point libraries, by name; `entriesOfKind` tells them apart. */
 export function managedEntriesQuery(): string {
   return `$filter=(type eq 'c8y_ConfigurationDump' and configurationType eq '${TYPE_PREFIX}*') $orderby=name`;
+}
+
+/** The repository entries a picker lists: those of one type, or of a kind (a library's of one protocol). */
+export type EntryScope = { deviceType?: string } & ({ type: string } | { kind: 'connector' } | { kind: 'library'; protocol: string });
+
+/**
+ * Repository entries to pick from, newest first: of the scope, for the gateway's device type or for
+ * none, and whose name contains `term`. Like Device Management, a gateway without a type gets all.
+ */
+export function entryPickerQuery(scope: EntryScope, term = ''): string {
+  const parts = ["type eq 'c8y_ConfigurationDump'"];
+  if ('type' in scope) {
+    parts.push(`configurationType eq '${queryValue(scope.type)}'`);
+  } else if (scope.kind === 'library') {
+    parts.push(`configurationType eq '${LIBRARY_PREFIX}${queryValue(scope.protocol)}.*'`);
+  } else {
+    parts.push(`configurationType eq '${TYPE_PREFIX}*'`, `not(configurationType eq '${LIBRARY_PREFIX}*')`);
+  }
+  const deviceType = queryValue(scope.deviceType ?? '');
+  if (deviceType) {
+    parts.push(`(not(has(deviceType)) or deviceType eq '${deviceType}')`);
+  }
+  const name = queryValue(term.trim());
+  if (name) {
+    parts.push(`name eq '*${name}*'`);
+  }
+  return `$filter=(${parts.join(' and ')}) $orderby=lastUpdated desc`;
 }
 
 /** Repository entries of point libraries, by name. */
