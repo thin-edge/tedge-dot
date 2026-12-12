@@ -12,13 +12,16 @@ installed or changed on the gateways.
   apply a changed file on their own; they need a reload after each update, for example the
   `config_update` workflow step the OPC-UA solution blueprint uses.
 - These roles, which are the ones the platform asks for:
-  - Adding an entry: inventory admin or inventory create, or managed-object admin or create
-    together with binary admin or create. Without them, the OT connectors page hides *Add*,
-    *Upload* and *Duplicate*, as Device Management hides *Save to repository* on a snapshot.
+  - Adding an entry, also with *Save to repository* on the OT connectors tab: inventory admin or
+    inventory create, or managed-object admin or create together with binary admin or create.
+    Without them, the OT connectors page hides *Add*, *Upload* and *Duplicate*, and the tab hides
+    *Save to repository*, as Device Management hides *Save to repository* on a snapshot.
   - Changing or deleting an entry: inventory admin or managed-object admin, or owning the entry.
-  - Sending to a gateway: device control admin, or admin rights on the device through an inventory
-    role. Adding a file the gateway does not have yet also uploads a temporary file: inventory
-    admin or create, or binary admin or create.
+  - Sending to a gateway, and installing or reading a file on the OT connectors tab: device control
+    admin, or admin rights on the device through an inventory role. Adding a file the gateway does
+    not have yet, and installing a changed file, also upload a file: inventory admin or create, or
+    binary admin or create. The tab deletes a file's earlier uploads where you may delete them:
+    inventory admin or managed-object admin, or owning the upload.
   - Sending to a group: bulk operation admin.
 
   The other actions stay visible, as in Device Management; the platform refuses what a user may
@@ -36,7 +39,7 @@ installed or changed on the gateways.
 
 A connector file `/etc/tedge/plugins/ot/<name>.toml` is the configuration type
 `tedge-dot-<name>`. Names use letters, digits, `.`, `_` and `-`, and start with a letter or a
-digit. The OPC-UA solution blueprint registers `opcua-pump.toml` as `tedge-dot-opcua-pump`, so its
+digit. The OPC-UA solution blueprint declares `opcua-pump.toml` as `tedge-dot-opcua-pump`, so its
 gateways show up as they are.
 
 A point library `/etc/tedge/plugins/ot/points.d/<protocol>/<name>.toml` is the type
@@ -64,12 +67,12 @@ files first, point libraries in a second list (see [Point libraries](#point-libr
   device type, named "<name> copy" with the file name `<file>-copy`. The copy of a connector file
   gets the service name `tedge-dot-<file>-copy`, because a service name must be unique on a
   gateway; everything else, comments included, stays as it is.
-- **Send to a gateway** installs the file on one gateway, adding it first when the gateway does
-  not have it (see [Adding a file to a gateway](#adding-a-file-to-a-gateway)).
+- **Send to a gateway** installs the file on one gateway, declaring it first when the gateway
+  does not manage it (see [Declaring a file on a gateway](#declaring-a-file-on-a-gateway)).
 - **Send to a group** creates one bulk operation for the devices in a group. A group send never
-  adds files: the dialog lists the devices in the group that do not offer the file, because
-  their operations would fail. It checks the devices directly in the group, not those in
-  subgroups.
+  declares files: the dialog lists the devices in the group that do not support the file's
+  type, because their operations would fail. It checks the devices directly in the group, not
+  those in subgroups.
 - **Delete** removes the entry and its file from the repository. Gateways keep their copy.
 
 ### Form and TOML
@@ -110,17 +113,19 @@ with a syntax error, which open in TOML with the error marked.
 
 Passwords, tokens and communities a file holds as plain text are hidden on screen: the form shows
 them as a password field with a button that shows the value, the TOML view blurs them until you
-switch on **Show passwords**, and the OT connectors tab's preview of a repository entry shows
-dots. The file itself keeps the value, so everyone who can read the repository entry or the file
-on the gateway can read it; a `password_file` on the gateway keeps it out of the file.
+switch on **Show passwords**. The OT connectors tab does the same in its editor and shows dots in
+its Changes and History views. The file itself keeps the value, so everyone who can read the
+repository entry or the file on the gateway can read it; a `password_file` on the gateway keeps
+it out of the file.
 
 ### Saving and sending
 
 **Save** stores the file in the repository only; gateways keep their copy until it is sent.
-**Save and send** saves and then opens [Add to a gateway](#adding-a-file-to-a-gateway) for the
-saved entry. When the editor was opened from a gateway's OT connectors tab, or from a scan of a
-gateway, the button sends to that gateway without asking which one; libraries the connector file
-needs and the gateway lacks are sent first.
+**Save and send** saves and then opens *Send to a gateway* for the saved entry
+([Declaring a file on a gateway](#declaring-a-file-on-a-gateway)). When the editor was opened
+from a scan of a gateway, the button sends to that gateway without asking which one; libraries
+the connector file needs and the gateway lacks are sent first. To change a gateway's file without
+a repository entry, use its [OT connectors tab](#the-ot-connectors-tab).
 
 ### What the editor checks
 
@@ -184,10 +189,10 @@ connector files can reference them without a repository entry, and they are neve
 repository library of the same name takes their place, as on the gateway.
 
 Sending a connector file to a gateway brings the repository libraries it references. The ones the
-gateway does not offer yet are added to its list of managed files in the same edit as the
-connector file, with one confirmation, and sent before it. A library the gateway already offers is
-not sent again; send the library itself to update it. tedge-dot re-reads the libraries its
-connector files reference, so a new version applies without a restart.
+gateway does not support yet are declared in the same edit as the connector file, with one
+confirmation, and sent before it. A library the gateway already supports is not sent again; send
+the library itself to update it. tedge-dot re-reads the libraries its connector files reference,
+so a new version applies without a restart.
 
 A group send stays one bulk operation and adds no files: its check also lists the devices that
 lack a library the file references, and reminds you to send changed libraries to the group
@@ -248,43 +253,117 @@ with the points added; **Back to the editor** brings you back unchanged.
 
 ## The OT connectors tab
 
-Every device that offers the configuration type `tedge-configuration-plugin` gets an **OT
+Every device that supports the configuration type `tedge-configuration-plugin` gets an **OT
 connectors** tab after Configuration: thin-edge.io gateways, and child devices that run their own
-thin-edge.io agent. It works like the Configuration tab, limited to connector files and point
-libraries:
+thin-edge.io agent. It shows the gateway's connector files and point libraries next to an editor,
+so you can change a file and install it without a repository entry.
 
-- **On device** lists the gateway's connector files and, below them, its point libraries. *Get
-  snapshot from device* reads the file; the preview can save the snapshot to the repository or
-  download it.
-- **Available from repository** lists the repository entries of the selected file's type. Unlike
-  the Configuration tab, it leaves out entries without a type, which would replace the connector
-  file with unrelated content. *Send configuration to device* installs one; *Edit in repository*
-  opens it on the OT connectors page.
-- **Add connector file** starts with a choice:
-  - *From the repository* installs a repository entry the gateway does not have yet: a connector
-    file, with the libraries it references, or a point library.
-  - *New file* opens the editor. When you save, the file is added to the repository and the send
-    dialog opens for this gateway; afterwards you are back on the tab. It needs the roles to add
-    repository entries.
-  - *Already on the gateway* registers a connector file, or a point library with its protocol,
-    that is already there, such as a packaged `modbus.toml`. The file becomes a configuration
-    type, so you can take snapshots of it and send new versions. Registering doesn't create or
-    send the file.
-- When the selected file has no repository entry, **Create connector file** (or **Create point
-  library**) opens the editor with its file name, and a library's protocol, fixed to the
-  registered type's. Saving offers to send it, as *New file* does. **Edit in repository** also
-  returns to the tab.
-- When the latest snapshot request for the selected file failed because the file isn't on the
-  gateway, the tab says that it is registered but missing, and how to put it there.
+The list holds the files the gateway manages, connector files first, then point libraries. Each
+shows its status:
 
-Below them, **Namespaces** lists the namespace files this gateway's scans produced, with **Scan
-address space** when the gateway offers it ([Points from a namespace scan](#points-from-a-namespace-scan)).
+- **Written** and a time: the last install succeeded, and the file is the one Cumulocity sent.
+- **Read** and a time: the newest snapshot, when no send is newer or the gateway's file differs
+  from what was sent.
+- **Reading** or **Installing** while a snapshot request or an install runs.
+- **Install failed** after a failed send, until the next one.
+- **Not on gateway**: the file is declared, but the gateway has no file at its path.
+- **Not read**: Cumulocity has no content for the file yet. Selecting it reads it.
+- **1 change**, **2 changes** and so on: unsent changes in this browser.
 
-## Adding a file to a gateway
+Selecting a file opens it in the pane, in the editor's **Form** and **TOML** views with the
+editor's checks. Above them, the pane shows the file's status, path and service, and where its
+content came from, such as a repository entry. **Check data** opens the gateway's child devices,
+and **Sync from gateway** reads the file again. **Changes** compares your changes with the
+gateway's file. **History** lists the file's snapshots: select one to see it, and **Load** it as a
+change.
+
+There is no *Get snapshot* step: the tab shows what Cumulocity already has, the file of the last
+successful send or the newest snapshot. It asks the gateway for a snapshot only for a selected
+file it has no content for, right after an install, and on *Sync from gateway*. Each request is an
+operation in your name.
+
+Changes stay in your browser until you install or discard them, also over a reload. They are kept
+per tenant, user, gateway and file, and the pane says when the gateway's file changed since your
+change started. **Discard** drops a change. The pane's menu adds:
+
+- **Replace with** a repository entry of the file's type, for the gateway's device type or for no
+  device type. The entry becomes a change.
+- **Upload a file**: a `.toml` file from your computer becomes a change.
+- **Save to repository**: the file as the pane shows it becomes a new repository entry.
+- **Download**: the file as the pane shows it.
+
+### Installing a file
+
+**Install** sends the change in steps that the pane shows, each with its operation and a link to
+the gateway's Control tab:
+
+1. **Check**: the editor's checks and the [checks against the gateway](#checks-against-the-gateway).
+   A problem stops the install.
+2. **Declare**: a file the gateway doesn't manage yet is declared first, with the libraries it
+   needs ([Declaring a file on a gateway](#declaring-a-file-on-a-gateway)). *Already declared*
+   when it is.
+3. **Libraries**: point libraries the connector file references and the gateway lacks are sent
+   first.
+4. **Send**: one `c8y_DownloadConfigFile` operation. A repository entry you didn't change is sent
+   with its own file. Anything else is uploaded first, as a binary of type `tedge-dot-install`.
+5. **Read back**: a snapshot of the file, also after a failed send, so the pane shows what the
+   gateway has.
+
+Install asks once before it changes anything. It shows the entries a new file adds to the
+gateway's list, measurements that a changed connector file renames or removes (they start new
+series in Cumulocity), and warnings. A send the gateway hasn't picked up yet shows as pending, not
+as failed, and leaving the tab doesn't stop it. A failed send shows the gateway's reason, and the
+change stays for **Retry** or **Edit**. A file has one install at a time, and a reload or another
+browser shows a running one as Installing.
+
+When a send succeeds or fails, the tab deletes the `tedge-dot-install` binaries of the file's
+earlier sends. It keeps the one the last successful send used, which Cumulocity links to as the
+gateway's current file, and a failed one after it.
+
+### Adding a file
+
+**Add file** adds a connector file or a point library. Give it a name, and a library its protocol:
+the dialog shows the path and refuses a name that isn't valid or that the gateway already
+manages. Start from:
+
+- the protocol's **example**;
+- a **repository entry** of the kind, for the gateway's device type or for no device type;
+- a file you **upload**;
+- a file **copied from another gateway**: the newest snapshot of one of its files of the kind.
+  Nothing is requested from that gateway.
+- a file already **on the gateway**, such as a packaged `modbus.toml`. The file is declared and
+  read, not created or sent.
+
+*Create* adds the file to the list as a change, marked **New**, and *Install* declares and sends
+it. A new connector file's service name follows its name, `tedge-dot-<name>`, also when a copied
+file used `tedge-dot-<its file name>`. A file that is declared but **Not on gateway** has the
+same starts, with its name fixed.
+
+### Checks against the gateway
+
+Besides the editor's checks, the tab knows the gateway's other files and software:
+
+- A service name another connector file of the gateway uses is a problem, with a button to use
+  `tedge-dot-<name>`: two connectors with one service name keep knocking each other off the
+  broker.
+- A device name another connector file of the gateway uses is a warning.
+- Point libraries count as known when tedge-dot ships them, the repository holds them or the
+  gateway manages them. Another name is a warning, as the gateway may have the file anyway.
+- tedge-dot before 0.0.13 applies a changed file only after a restart, and thin-edge.io before
+  2.1 doesn't create the folder for a protocol's first library. Both are warnings.
+- When Cumulocity reports the gateway as unavailable, the pane says since when.
+
+Below the list and the pane, **Namespaces** lists the namespace files this gateway's scans
+produced, with **Scan address space** when the gateway supports it ([Points from a namespace
+scan](#points-from-a-namespace-scan)). *Add points from namespace* in the pane's editor opens the
+picker with the file as the target, unsent changes included; *Open in editor* brings you back to
+the tab with the points as a change.
+
+## Declaring a file on a gateway
 
 thin-edge.io's file plugin manages the files listed in
-`/etc/tedge/plugins/tedge-configuration-plugin.toml`, and offers that list itself as the type
-`tedge-configuration-plugin`. To add the connector file `<name>` (and the libraries it needs),
+`/etc/tedge/plugins/tedge-configuration-plugin.toml`, and supports that list itself as the type
+`tedge-configuration-plugin`. To declare the connector file `<name>` (and the libraries it needs),
 the plugin:
 
 1. requests a snapshot of `tedge-configuration-plugin` from the gateway;
@@ -308,13 +387,13 @@ the plugin:
    entry list and one confirmation.
 
 4. sends the extended list back, leaving everything else in it unchanged byte for byte, and
-   removes the temporary upload afterwards;
-5. waits until the gateway offers every new type, sends the new libraries and waits for each to
-   succeed, then sends the connector file.
+   removes the temporary upload once the send succeeded or failed;
+5. waits until the gateway supports every new type. Then the tab's install, or a send from the OT
+   connectors page or the editor, sends the libraries and the file.
 
-## Moving from a file registered by hand
+## Moving from a file declared by hand
 
-A connector file already registered with the type `tedge-dot-<name>` needs nothing. One
-registered under another type keeps working in the Configuration tab, but this plugin refuses to
-register it a second time. Rename its type in `tedge-configuration-plugin.toml` to
-`tedge-dot-<name>` to manage it here.
+A connector file already declared with the type `tedge-dot-<name>` shows up on the OT connectors
+tab as it is. One declared under another type keeps working in the Configuration tab, but the tab
+doesn't list it, and this plugin refuses to declare its path a second time. Rename its type in
+`tedge-configuration-plugin.toml` to `tedge-dot-<name>` to manage it here.

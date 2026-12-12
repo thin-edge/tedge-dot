@@ -1,0 +1,69 @@
+import { Component, inject } from '@angular/core';
+import { CoreModule } from '@c8y/ngx-components';
+import { BsModalRef } from 'ngx-bootstrap/modal';
+
+import type { Confirmation } from '../shared/install-flow';
+
+/**
+ * The one question an install asks: the `[[files]]` entries it declares, the measurements it
+ * renames or removes, and warnings that need a look.
+ */
+@Component({
+  selector: 'tdot-confirm-install',
+  imports: [CoreModule],
+  template: `
+    <div class="modal-header dialog-header">
+      <i c8yIcon="upload"></i>
+      <h4 class="modal-title">{{ action | translate }} {{ fileName }}?</h4>
+    </div>
+    <div class="modal-body">
+      @if (question.block) {
+        <p class="text-label-small m-b-4">{{ 'Declares' | translate }}</p>
+        <pre class="m-b-16">{{ question.block }}</pre>
+      }
+      @if (question.measurementChanges.length) {
+        <p class="text-label-small m-b-4">{{ 'Measurements' | translate }}</p>
+        <ul class="list-unstyled m-b-16">
+          @for (c of question.measurementChanges; track c.device + c.from) {
+            <li>
+              <i [c8yIcon]="c.to ? 'pencil' : 'minus-circle'" class="text-warning"></i>
+              {{ c.device }}: <code>{{ c.from }}</code>
+              @if (c.to) {
+                → <code>{{ c.to }}</code>
+              } @else {
+                {{ 'removed' | translate }}
+              }
+            </li>
+          }
+        </ul>
+      }
+      @if (question.warnings.length) {
+        <p class="text-label-small m-b-4">{{ 'Warnings' | translate }}</p>
+        <ul class="list-unstyled m-b-0">
+          @for (w of question.warnings; track w) {
+            <li><i c8yIcon="exclamation-triangle" class="text-warning"></i> {{ w }}</li>
+          }
+        </ul>
+      }
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-default" type="button" (click)="close(false)">{{ 'Cancel' | translate }}</button>
+      <button class="btn btn-primary" type="button" (click)="close(true)">{{ action | translate }}</button>
+    </div>
+  `,
+})
+export class ConfirmInstallComponent {
+  private readonly ref = inject(BsModalRef);
+
+  /** The verb of the title and the button: Install, or Declare for a file already on the gateway. */
+  action = 'Install';
+  fileName = '';
+  question: Confirmation = { warnings: [], measurementChanges: [] };
+  answer: (ok: boolean) => void = () => undefined;
+
+  close(ok: boolean): void {
+    this.answer(ok);
+    this.answer = () => undefined;
+    this.ref.hide();
+  }
+}

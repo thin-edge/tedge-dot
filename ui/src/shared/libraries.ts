@@ -17,7 +17,10 @@ import { type FieldProblem, describePointer } from './validation';
 /** The point fields that patch an inherited point key by key instead of replacing it. */
 export const DEEP_MERGED_KEYS = ['meta', 'transform', 'report', 'grouping'];
 
-export type LibrarySource = 'repository' | 'packaged';
+export type LibrarySource = 'repository' | 'packaged' | 'gateway';
+
+/** Which source shadows which: a gateway's own library, then the repository's, then a packaged one. */
+const RANK: Record<LibrarySource, number> = { packaged: 0, repository: 1, gateway: 2 };
 
 export interface KnownLibrary {
   protocol: string;
@@ -31,15 +34,23 @@ export interface KnownLibrary {
 export class LibraryCatalog {
   private readonly byKey = new Map<string, KnownLibrary>();
 
-  /** A site library shadows a packaged one of the same name, as on the gateway. */
+  /**
+   * A site library shadows a packaged one of the same name, as on the gateway; a library the
+   * gateway manages shadows both, because its file is the one the gateway reads.
+   */
   constructor(libraries: readonly KnownLibrary[]) {
     for (const library of libraries) {
       const key = `${library.protocol}/${library.name}`;
       const known = this.byKey.get(key);
-      if (!known || (known.source === 'packaged' && library.source === 'repository')) {
+      if (!known || RANK[library.source] > RANK[known.source]) {
         this.byKey.set(key, library);
       }
     }
+  }
+
+  /** This catalog with `libraries` added, e.g. the ones a gateway manages. */
+  with(libraries: readonly KnownLibrary[]): LibraryCatalog {
+    return new LibraryCatalog([...this.all(), ...libraries]);
   }
 
   get(protocol: string, name: string): KnownLibrary | undefined {
@@ -106,13 +117,17 @@ export function referencedLibraryFiles(config: Config, repositoryTypes: Iterable
     .filter(file => available.has(file.type));
 }
 
-/**
- * The references the plugin cannot accept: a path, or a name no known library of the file's
- * protocol has. Each problem is reported at the device's `points_from`.
- */
-export function checkReferences(config: Config, catalog: LibraryCatalog): FieldProblem[] {
+/** A `points_from` entry no library resolves: a path, or a name no library of the protocol has. */
+export interface BadReference {
+  problem: FieldProblem;
+  /** True for a path, false for an unknown name. */
+  path: boolean;
+}
+
+/** The `points_from` entries of a connector file's devices that no library resolves, in order. */
+export function badReferences(config: Config, catalog: LibraryCatalog): BadReference[] {
   const protocol = config['connector']?.protocol ?? '';
-  const problems: FieldProblem[] = [];
+  const bad: BadReference[] = [];
   (Array.isArray(config['device']) ? (config['device'] as Config[]) : []).forEach((device, d) => {
     const refs = Array.isArray(device['points_from']) ? device['points_from'] : [];
     const path = `/device/${d}/points_from`;
@@ -120,18 +135,22 @@ export function checkReferences(config: Config, catalog: LibraryCatalog): FieldP
       if (typeof ref !== 'string') {
         continue;
       }
-      let message: string | undefined;
       if (isPathReference(ref)) {
-        message = `"${ref}" is a path; reference a point library by its name`;
+        bad.push({ path: true, problem: { path, message: `"${ref}" is a path; reference a point library by its name`, label: describePointer(config, path) } });
       } else if (!catalog.get(protocol, ref)) {
-        message = `no ${protocol} point library is named "${ref}"`;
-      }
-      if (message) {
-        problems.push({ path, message, label: describePointer(config, path) });
+        bad.push({ path: false, problem: { path, message: `no ${protocol} point library is named "${ref}"`, label: describePointer(config, path) } });
       }
     }
   });
-  return problems;
+  return bad;
+}
+
+/**
+ * The references the plugin cannot accept: a path, or a name no known library of the file's
+ * protocol has. Each problem is reported at the device's `points_from`.
+ */
+export function checkReferences(config: Config, catalog: LibraryCatalog): FieldProblem[] {
+  return badReferences(config, catalog).map(b => b.problem);
 }
 
 export interface InheritedPoint {
