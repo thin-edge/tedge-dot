@@ -21,7 +21,7 @@
 - [x] 3.3 Load the newest content per file; request a snapshot only for a selected file without content, after an install and on Sync from gateway; update statuses from realtime operations
 - [x] 3.4 Drafts: keep changes over reloads, mark them in the list, say when the gateway's content moved on, Discard
 - [x] 3.5 Changes view with Monaco's diff editor; History view of the file's snapshots, each loadable as a change
-- [x] 3.6 Pane menu: Replace with entry, Upload a file, Save to repository, Download
+- [x] 3.6 Pane menu: Replace with repository entry, Replace with uploaded file, Save to repository, Download; the entry dialog searches by name, lists the newest first with paging from the server, and shows the diff before Replace; Add file's *Repository entry* uses the same list
 - [x] 3.7 Install steps in the pane with each operation's state and link, the confirmation of measurement changes, Retry and Edit after a failure, one install per file, a running install shown again after a reload
 - [x] 3.8 After each send, delete the uploads `uploads.ts` picks; also for finished sends the tab finds later
 - [x] 3.9 Not on gateway: the pane shows the path and the starts of Add file

@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { EventBinaryService, IManagedObject, InventoryService, OperationService } from '@c8y/client';
+import { EventBinaryService, IManagedObject, OperationService } from '@c8y/client';
 import { AlertService, CoreModule } from '@c8y/ngx-components';
 import { RepositoryService, SharedRepositoryModule } from '@c8y/ngx-components/repository/shared';
 import { BsModalRef, BsModalService } from 'ngx-bootstrap/modal';
@@ -7,11 +7,12 @@ import { BsModalRef, BsModalService } from 'ngx-bootstrap/modal';
 import { PROTOCOL_IDS, emitToml, newConfig, protocolInfo, type ProtocolId } from '../generated/config-builder';
 import { ConnectorOperationsService, RegistrationCancelled } from '../shared/connector-operations.service';
 import { newLibrary } from '../shared/form-model';
-import { type FileKind, type ManagedFile, entriesOfKind, fileOfType, managedFile } from '../shared/naming';
-import { managedEntriesQuery } from '../shared/queries';
+import { type FileKind, type ManagedFile, fileOfType, managedFile } from '../shared/naming';
+import type { EntryScope } from '../shared/queries';
 import { followFileName, serviceNameOf } from '../shared/service-name';
 import { emitLibraryToml } from '../shared/toml-write';
 import { ConfirmInstallComponent } from './confirm-install.component';
+import { EntryListComponent } from './entry-list.component';
 
 type Start = 'example' | 'entry' | 'upload' | 'copy' | 'gateway';
 
@@ -30,7 +31,7 @@ export interface EntrySource {
  */
 @Component({
   selector: 'tdot-add-file',
-  imports: [CoreModule, SharedRepositoryModule],
+  imports: [CoreModule, SharedRepositoryModule, EntryListComponent],
   providers: [ConnectorOperationsService],
   template: `
     <div class="modal-header dialog-header">
@@ -94,15 +95,7 @@ export interface EntrySource {
               <div class="p-l-24 p-t-4">
                 @switch (s.id) {
                   @case ('entry') {
-                    <div class="c8y-select-wrapper">
-                      <select class="form-control" [ngModel]="entryId()" (ngModelChange)="entryId.set($event)" [attr.aria-label]="'Repository entry' | translate">
-                        @for (e of entries(); track e.id) {
-                          <option [ngValue]="e.id">{{ e['name'] }}{{ e['deviceType'] ? ' (' + e['deviceType'] + ')' : '' }}</option>
-                        } @empty {
-                          <option [ngValue]="undefined" disabled>{{ 'No repository entry' | translate }}</option>
-                        }
-                      </select>
-                    </div>
+                    <tdot-entry-list [scope]="entryScope()" [selectedId]="entry()?.id" maxHeight="200px" (picked)="entry.set($event)" />
                   }
                   @case ('upload') {
                     <input type="file" accept=".toml,text/plain" class="form-control" (change)="onUpload($any($event.target))" />
@@ -159,7 +152,6 @@ export class AddFileComponent {
   readonly ref = inject(BsModalRef);
   private readonly bsModal = inject(BsModalService);
   private readonly ops = inject(ConnectorOperationsService);
-  private readonly inventory = inject(InventoryService);
   private readonly operations = inject(OperationService);
   private readonly repository = inject(RepositoryService);
   private readonly eventBinaries = inject(EventBinaryService);
@@ -182,8 +174,7 @@ export class AddFileComponent {
   readonly protocol = signal<ProtocolId>('opcua');
   readonly start = signal<Start>('example');
   readonly busy = signal(false);
-  readonly entries = signal<IManagedObject[]>([]);
-  readonly entryId = signal<string | undefined>(undefined);
+  readonly entry = signal<IManagedObject | undefined>(undefined);
   readonly uploaded = signal<string | undefined>(undefined);
   readonly gatewayTerm = signal('');
   readonly gateways = signal<IManagedObject[]>([]);
@@ -192,6 +183,17 @@ export class AddFileComponent {
   readonly copyType = signal<string | undefined>(undefined);
 
   readonly file = computed<ManagedFile | undefined>(() => this.fixed ?? managedFile(this.kind(), this.name(), this.protocol()));
+  /** The entries *Repository entry* offers: of the kind (a library's of its protocol), for the gateway's device type or none. */
+  readonly entryScope = computed<EntryScope>(
+    () => {
+      const kind = this.fixed?.kind ?? this.kind();
+      const type = this.device['type'];
+      const deviceType = typeof type === 'string' ? type : undefined;
+      return kind === 'library' ? { kind, protocol: this.fixed?.protocol ?? this.protocol(), deviceType } : { kind, deviceType };
+    },
+    // A connector's protocol change gives the same scope; the list need not load again.
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
+  );
   readonly nameError = computed(() => {
     if (this.fixed || !this.name().trim()) {
       return undefined;
@@ -220,7 +222,7 @@ export class AddFileComponent {
     }
     switch (this.start()) {
       case 'entry':
-        return !!this.entryId();
+        return !!this.entry();
       case 'upload':
         return this.uploaded() !== undefined;
       case 'copy':
@@ -238,13 +240,12 @@ export class AddFileComponent {
           this.protocol.set(this.fixed.protocol as ProtocolId);
         }
       }
-      void this.loadEntries();
     });
   }
 
   setKind(kind: FileKind): void {
     this.kind.set(kind);
-    void this.loadEntries();
+    this.entry.set(undefined);
     void this.loadCopyTypes();
   }
 
@@ -256,7 +257,7 @@ export class AddFileComponent {
   setProtocol(protocol: ProtocolId): void {
     this.protocol.set(protocol);
     if (this.kind() === 'library') {
-      void this.loadEntries();
+      this.entry.set(undefined);
       void this.loadCopyTypes();
     }
   }
@@ -335,7 +336,7 @@ export class AddFileComponent {
         return { text: file.kind === 'library' ? emitLibraryToml(newLibrary(protocol)) : follow(emitToml(newConfig(protocol))) };
       }
       case 'entry': {
-        const entry = this.entries().find(e => String(e.id) === String(this.entryId()));
+        const entry = this.entry();
         if (!entry) return undefined;
         const text = await this.ops.entryText(entry);
         return { text: follow(text, fileOfType(entry['configurationType'])?.name), source: { entryId: String(entry.id), name: String(entry['name'] ?? '') } };
@@ -374,23 +375,6 @@ export class AddFileComponent {
     await this.operations.create(this.repository.getUploadConfigurationFileOperation(this.device, file.type));
     this.onDeclared(file);
     this.ref.hide();
-  }
-
-  /** Repository entries of the kind (and a library's protocol), for the gateway's device type or none. */
-  private async loadEntries(): Promise<void> {
-    try {
-      const { data } = await this.inventory.list({ query: managedEntriesQuery(), pageSize: 2000 });
-      const file = this.file();
-      const kind = this.fixed?.kind ?? this.kind();
-      const deviceType = this.device['type'];
-      const fit = entriesOfKind(data as (IManagedObject & { configurationType?: string })[], kind)
-        .filter(e => !e['deviceType'] || e['deviceType'] === deviceType)
-        .filter(e => kind !== 'library' || fileOfType(e['configurationType'])?.protocol === (file?.protocol ?? this.protocol()));
-      this.entries.set(fit);
-      this.entryId.set(fit[0] ? String(fit[0].id) : undefined);
-    } catch {
-      this.entries.set([]);
-    }
   }
 
   /** The other gateway's files of the kind that have a snapshot. Nothing is requested from it. */

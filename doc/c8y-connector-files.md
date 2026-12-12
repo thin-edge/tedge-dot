@@ -35,6 +35,10 @@ installed or changed on the gateways.
 3. Add the plugin to the Device Management application you use. Plugins go into a custom
    application: if your tenant runs the built-in Device Management, create a copy of it first.
 
+To update the plugin, add the new zip as a new version in step 2. The application keeps the
+version it has until you upgrade the plugin: in Administration > Ecosystem > Applications, open
+the application, go to Plugins, and upgrade OT connectors.
+
 ## How files are named
 
 A connector file `/etc/tedge/plugins/ot/<name>.toml` is the configuration type
@@ -286,9 +290,11 @@ Changes stay in your browser until you install or discard them, also over a relo
 per tenant, user, gateway and file, and the pane says when the gateway's file changed since your
 change started. **Discard** drops a change. The pane's menu adds:
 
-- **Replace with** a repository entry of the file's type, for the gateway's device type or for no
-  device type. The entry becomes a change.
-- **Upload a file**: a `.toml` file from your computer becomes a change.
+- **Replace with repository entry**: pick one of the repository entries of the file's type, for
+  the gateway's device type or for no device type. The list shows the newest first and loads more
+  as you scroll; search finds entries by name. The dialog shows how the entry differs from the
+  pane's content, and **Replace** makes it a change.
+- **Replace with uploaded file**: a `.toml` file from your computer becomes a change.
 - **Save to repository**: the file as the pane shows it becomes a new repository entry.
 - **Download**: the file as the pane shows it.
 
@@ -327,7 +333,8 @@ the dialog shows the path and refuses a name that isn't valid or that the gatewa
 manages. Start from:
 
 - the protocol's **example**;
-- a **repository entry** of the kind, for the gateway's device type or for no device type;
+- a **repository entry** of the kind, for the gateway's device type or for no device type, picked
+  from the same list as in **Replace with repository entry**;
 - a file you **upload**;
 - a file **copied from another gateway**: the newest snapshot of one of its files of the kind.
   Nothing is requested from that gateway.

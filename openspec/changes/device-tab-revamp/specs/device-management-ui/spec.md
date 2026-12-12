@@ -148,12 +148,16 @@ The pane SHALL show the selected file in the editor's form and TOML views, with 
 SHALL be marked in the list and the pane, and SHALL survive a reload in the same browser until it
 is installed or discarded; Discard SHALL drop it. When the gateway's content is no longer the one a
 change started from, the pane SHALL say so. A Changes view SHALL show the change against the
-gateway's content. The pane's menu SHALL offer Replace with entry, which loads a repository entry
-of the file's type for the gateway's device type or none, Upload a file, Save to repository for
-users who can add repository entries, and Download; loaded content SHALL be a change like any
-other. When the gateway's `c8y_Configuration_<type>` links to a repository entry's binary, the pane
-SHALL name that entry. Points added from a namespace scan SHALL return to the tab as a change to the
-file.
+gateway's content. The pane's menu SHALL offer Replace with repository entry, Replace with uploaded
+file, Save to repository for users who can add repository entries, and Download. Replace with
+repository entry SHALL open a dialog that lists the repository entries of the file's type for the
+gateway's device type or none, newest first, with a search by name, loading more as the list
+scrolls so that any number of entries works, and that shows how a picked entry differs from the
+pane's content before Replace loads it. Loaded content SHALL be a change like any other. The pane
+SHALL name where the content came from: the entry or uploaded file
+a change was loaded from, or else the repository entry whose binary the gateway's
+`c8y_Configuration_<type>` links to. Points added from a namespace scan SHALL return to the tab as
+a change to the file.
 
 #### Scenario: Change kept over a reload
 - **WHEN** a user changes Pump01's measurement `flow` to `flowRate` in the form and reloads the page
@@ -163,9 +167,17 @@ file.
 - **WHEN** the Changes view is open for that change
 - **THEN** it shows the line with `flow` as removed and the line with `flowRate` as added
 
-#### Scenario: Replace with entry
-- **WHEN** a user chooses Replace with entry and the entry "Press controller, hall 2"
-- **THEN** the editor holds the entry's content as an unsent change, and the gateway gets no operation
+#### Scenario: Replace with repository entry
+- **WHEN** a user chooses Replace with repository entry and picks the entry "Press controller, hall 2"
+- **THEN** the dialog shows how the entry differs from the pane's content, Replace puts it in the editor as an unsent change, and the gateway gets no operation
+
+#### Scenario: Many repository entries
+- **WHEN** the repository holds 100 entries of `tedge-dot-modbus-press` and a user types "hall 2" in the dialog's search
+- **THEN** the dialog lists only the entries whose name contains "hall 2", newest first
+
+#### Scenario: Replace with uploaded file after an entry
+- **WHEN** a user replaces the file with the entry "Press controller, hall 2", then chooses Replace with uploaded file and picks `press.toml`
+- **THEN** the editor holds `press.toml`'s content as an unsent change, the pane says "From uploaded file press.toml", and Install uploads the file
 
 #### Scenario: Source of the file
 - **WHEN** `c8y_Configuration_tedge-dot-modbus-press` links to the binary of the entry "Press controller, hall 2"
@@ -183,16 +195,17 @@ any other.
 ### Requirement: Adding a file on the tab
 Add file SHALL ask for the kind, connector file or point library, the name, the protocol, and where
 to start: *<Protocol> example*, *Repository entry* (entries of that kind, for the gateway's device
-type or none), *Upload a file*, *Copy from another gateway*, or *On the gateway*. It SHALL show the
-path the name gives, SHALL refuse a name that is not valid, and SHALL refuse a name the gateway
-already manages, naming that file. Create SHALL add the file to the list and open it in the pane as
-an unsent change, with nothing changed on the gateway until Install, and SHALL say that Install
-declares the file first. *Copy from another gateway* SHALL offer the files of that kind that
-another thin-edge.io gateway has a snapshot of, and SHALL request nothing from that gateway. *On the
-gateway* SHALL instead declare the file, after the confirmation "Registering a file on a gateway"
-describes, and request a snapshot of it, sending nothing else. A new connector file's service name
-SHALL follow its name, as "Service name of a new connector file" describes, also when it starts as
-`tedge-dot-<file name>` of the file it was copied from.
+type or none, listed and searched as in Replace with repository entry), *Upload a file*, *Copy from
+another gateway*, or *On the gateway*. It SHALL show the path the name gives, SHALL refuse a name
+that is not valid, and SHALL refuse a name the gateway already manages, naming that file. Create
+SHALL add the file to the list and open it in the pane as an unsent change, with nothing changed on
+the gateway until Install, and SHALL say that Install declares the file first. *Copy from another
+gateway* SHALL offer the files of that kind that another thin-edge.io gateway has a snapshot of, and
+SHALL request nothing from that gateway. *On the gateway* SHALL instead declare the file, after the
+confirmation "Registering a file on a gateway" describes, and request a snapshot of it, sending
+nothing else. A new connector file's service name SHALL follow its name, as "Service name of a new
+connector file" describes, also when it starts as `tedge-dot-<file name>` of the file it was copied
+from.
 
 #### Scenario: New file from the example
 - **WHEN** a user adds the connector file `line2-press` with the protocol Modbus, starting from the Modbus example

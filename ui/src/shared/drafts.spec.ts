@@ -62,6 +62,13 @@ describe('DraftStore', () => {
     expect(new DraftStore(storage, SCOPE).get('7081', TYPE)).toEqual(changed);
   });
 
+  it('keeps the name of an uploaded file over a reload', () => {
+    const storage = new MemoryStorage();
+    const uploaded = draft('measurement = "flowRate"\n', undefined, { uploaded: 'press.toml' });
+    new DraftStore(storage, SCOPE).set('7081', TYPE, uploaded);
+    expect(new DraftStore(storage, SCOPE).get('7081', TYPE)).toEqual(uploaded);
+  });
+
   it('keeps drafts apart by tenant and user', () => {
     const storage = new MemoryStorage();
     new DraftStore(storage, SCOPE).set('7081', TYPE, draft('a'));

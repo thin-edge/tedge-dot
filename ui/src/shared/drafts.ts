@@ -21,6 +21,8 @@ export interface Draft {
   isNew?: boolean;
   /** The repository entry the content was loaded from. */
   source?: { entryId: string; name: string };
+  /** The name of the file the content was uploaded from. */
+  uploaded?: string;
 }
 
 /** The part of `localStorage` the store uses. */
@@ -160,6 +162,9 @@ function parseDraft(value: string | null): Draft | undefined {
   const source = d['source'] as Record<string, unknown> | undefined;
   if (source && typeof source === 'object' && typeof source['entryId'] === 'string' && typeof source['name'] === 'string') {
     draft.source = { entryId: source['entryId'], name: source['name'] };
+  }
+  if (typeof d['uploaded'] === 'string') {
+    draft.uploaded = d['uploaded'];
   }
   return draft;
 }

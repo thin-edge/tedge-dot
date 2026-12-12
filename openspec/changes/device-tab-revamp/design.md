@@ -116,21 +116,42 @@ SUCCESSFUL or FAILED, not when the wait times out (today's code deletes it in `f
 
 ### The file's source
 
-"Replace with entry" and Add file's *Repository entry* remember the entry. When the gateway's
-`c8y_Configuration_<type>` URL is that of a repository entry of the type, the pane says "From entry
-<name>". A later fleet change can build a drift view on this without new data.
+"Replace with repository entry" and Add file's *Repository entry* remember the entry, and "Replace
+with uploaded file" the file's name ("From uploaded file <name>"). A History load forgets both.
+Without either, when the gateway's `c8y_Configuration_<type>` URL is that of a repository entry of
+the type, the pane says "From entry <name>". A later fleet change can build a drift view on this
+without new data.
+
+### Picking a repository entry
+
+A tenant can hold any number of entries of a type; each Save to repository adds one. So the menu
+has one item, "Replace with repository entry", that opens a dialog like Device Management's own
+pickers: a search by name and a list of entries, newest first, with name, device type and last
+change. Picking one shows its difference to the pane's content in the Changes view's diff; Replace
+loads it as a change. Add file's *Repository entry* uses the same list, without the diff.
+
+The server does the filtering, and the list loads pages of 10 as it scrolls (`c8yFor` with load
+more), instead of fetching every entry and filtering in the browser:
+
+- the type: `configurationType eq '<type>'`; for Add file, `'tedge-dot-*'` without
+  `'tedge-dot-points.*'` (`not(...)`) for connector files, `'tedge-dot-points.<protocol>.*'` for
+  libraries;
+- the device type as Device Management filters it: `not(has(deviceType)) or deviceType eq
+  '<gateway's type>'`, and no filter for a gateway without a type;
+- the search: `name eq '*<term>*'`, which ignores case;
+- `$orderby=lastUpdated desc`.
 
 ### Add file
 
 The dialog takes the kind, the name (with the path and type it gives), the protocol and the start:
 *<Protocol> example* (the editor's template), *Repository entry* (entries of that kind, of the
-gateway's device type or none), *Upload a file*, *Copy from another gateway* (a thin-edge.io
-gateway found by name, then those of its files of the kind that have a snapshot; nothing is
-requested from that gateway), and *On the gateway*. Create puts the new file in the list as a
-draft that isn't on the gateway yet. *On the gateway* declares the file and requests a snapshot
+gateway's device type or none, in the list above), *Upload a file*, *Copy from another gateway* (a
+thin-edge.io gateway found by name, then those of its files of the kind that have a snapshot;
+nothing is requested from that gateway), and *On the gateway*. Create puts the new file in the list
+as a draft that isn't on the gateway yet. *On the gateway* declares the file and requests a snapshot
 instead; without a file there, the list shows Not on gateway. A name the gateway already manages is
-refused with that file's name. On the tab, a new connector file's service name follows its name
-when it starts as `tedge-dot-<protocol>` or `tedge-dot-<source file name>`, and is kept otherwise.
+refused with that file's name. On the tab, a new connector file's service name follows its name when
+it starts as `tedge-dot-<protocol>` or `tedge-dot-<source file name>`, and is kept otherwise.
 
 ### Checks against the gateway
 

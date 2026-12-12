@@ -9,18 +9,19 @@ import { BsModalService } from 'ngx-bootstrap/modal';
 
 import { FileEditorComponent } from '../connectors/file-editor.component';
 import { ConnectorOperationsService } from '../shared/connector-operations.service';
+import type { Draft } from '../shared/drafts';
 import { checkFile } from '../shared/file-checks';
 import { deviceNameClashes, effectiveServiceName, offlineSince, serviceNameClash, versionWarnings } from '../shared/gateway-checks';
 import type { GatewayFile } from '../shared/gateway-files';
 import { type Confirmation, type InstallResult, type Step, install } from '../shared/install-flow';
 import { measurementChanges } from '../shared/measurement-changes';
-import { managedEntriesQuery } from '../shared/queries';
 import { PickerContextService } from '../shared/picker-context.service';
 import { serviceNameOf, setServiceName } from '../shared/service-name';
 import { canAddEntries } from '../shared/permissions';
 import { maskSecrets } from '../shared/secrets';
 import { AddFileComponent } from './add-file.component';
 import { ConfirmInstallComponent } from './confirm-install.component';
+import { ReplaceEntryComponent } from './replace-entry.component';
 import { DiffViewComponent } from './diff-view.component';
 import { GatewayFilesService, type HistoryEntry } from './gateway-files.service';
 import { fullTime, stepLabel, statusLabel } from './labels';
@@ -50,17 +51,13 @@ type View = 'form' | 'toml' | 'changes' | 'history';
           }
         </div>
         <div class="dropdown" dropdown container="body" placement="bottom right">
-          <button type="button" class="btn btn-default btn-sm btn-icon dropdown-toggle c8y-dropdown" dropdownToggle [attr.aria-label]="'More' | translate" (click)="loadEntries()">
+          <button type="button" class="btn btn-default btn-sm btn-icon dropdown-toggle c8y-dropdown" dropdownToggle [attr.aria-label]="'More' | translate">
             <i c8yIcon="ellipsis-v"></i>
           </button>
           <ul class="dropdown-menu dropdown-menu-right" *dropdownMenu>
-            @for (e of entries(); track e.id) {
-              <li><button type="button" (click)="replaceWith(e)">{{ 'Replace with' | translate }} {{ e['name'] }}</button></li>
-            } @empty {
-              <li><button type="button" disabled>{{ 'No repository entry' | translate }}</button></li>
-            }
+            <li><button type="button" (click)="pickEntry()">{{ 'Replace with repository entry' | translate }}</button></li>
+            <li><button type="button" (click)="upload.click()">{{ 'Replace with uploaded file' | translate }}</button></li>
             <li class="divider"></li>
-            <li><button type="button" (click)="upload.click()">{{ 'Upload a file' | translate }}</button></li>
             @if (canAdd) {
               <li><button type="button" [disabled]="!editable()" (click)="saveToRepository()">{{ 'Save to repository' | translate }}</button></li>
             }
@@ -135,7 +132,12 @@ type View = 'form' | 'toml' | 'changes' | 'history';
           <span>{{ service }}</span>
         </div>
       }
-      @if (fromEntry(); as entry) {
+      @if (fromUpload(); as name) {
+        <div>
+          <p class="text-label-small m-b-4">{{ 'Source' | translate }}</p>
+          <span>{{ 'From uploaded file' | translate }} {{ name }}</span>
+        </div>
+      } @else if (fromEntry(); as entry) {
         <div>
           <p class="text-label-small m-b-4">{{ 'Source' | translate }}</p>
           <span>{{ 'From entry' | translate }} {{ entry }}</span>
@@ -317,7 +319,6 @@ export class FilePaneComponent {
     }
     return kind === 'unknown' ? gettext('Not read') : gettext('Loading');
   });
-  readonly entries = signal<IManagedObject[]>([]);
   readonly history = signal<HistoryEntry[] | undefined>(undefined);
   readonly historyPick = signal<HistoryEntry | undefined>(undefined);
   readonly historyText = signal<string | undefined>(undefined);
@@ -366,7 +367,9 @@ export class FilePaneComponent {
       !this.files.files().some(o => o.file.kind === 'library' && o.file.protocol === f.protocol && o.status.kind !== 'new');
     return versionWarnings(this.device(), { firstLibraryOfProtocol: first });
   });
-  readonly fromEntry = computed(() => this.file().draft?.source?.name ?? this.sentEntry());
+  /** The file a change was uploaded from. */
+  readonly fromUpload = computed(() => this.file().draft?.uploaded);
+  readonly fromEntry = computed(() => (this.fromUpload() ? undefined : (this.file().draft?.source?.name ?? this.sentEntry())));
   /** The repository entry whose binary the gateway's last send used, if any. */
   readonly sentEntry = signal<string | undefined>(undefined);
   readonly paneStatus = computed(() => statusLabel(this.file().status, true));
@@ -459,7 +462,17 @@ export class FilePaneComponent {
       protocol: f.file.protocol,
       isNew: draft?.isNew,
       source: draft?.source,
+      uploaded: draft?.uploaded,
     });
+  }
+
+  /** Where the content came from after it was replaced: an entry, an uploaded file, or neither. */
+  private setOrigin(origin: Pick<Draft, 'source' | 'uploaded'>): void {
+    const type = this.file().file.type;
+    const draft = this.files.draft(type);
+    if (draft) {
+      this.files.saveDraft(type, { ...draft, source: origin.source, uploaded: origin.uploaded });
+    }
   }
 
   async discard(): Promise<void> {
@@ -540,30 +553,23 @@ export class FilePaneComponent {
     }
   }
 
-  async loadEntries(): Promise<void> {
-    try {
-      const { data } = await this.inventory.list({ query: managedEntriesQuery(), pageSize: 2000 });
-      const deviceType = this.device()['type'];
-      this.entries.set(
-        data.filter(e => e['configurationType'] === this.file().file.type && (!e['deviceType'] || e['deviceType'] === deviceType))
-      );
-    } catch {
-      this.entries.set([]);
-    }
+  /** Replace with repository entry: the entries of the file's type for this gateway, in a dialog. */
+  pickEntry(): void {
+    const deviceType = this.device()['type'];
+    this.bsModal.show(ReplaceEntryComponent, {
+      initialState: {
+        scope: { type: this.file().file.type, deviceType: typeof deviceType === 'string' ? deviceType : undefined },
+        current: this.text(),
+        onReplace: (entry: IManagedObject, text: string) => this.replaceWith(entry, text),
+      },
+      class: 'modal-lg',
+    });
   }
 
-  async replaceWith(entry: IManagedObject): Promise<void> {
-    try {
-      const text = await this.ops.entryText(entry);
-      this.onText(text);
-      const draft = this.files.draft(this.file().file.type);
-      if (draft) {
-        this.files.saveDraft(this.file().file.type, { ...draft, source: { entryId: String(entry.id), name: String(entry['name'] ?? '') } });
-      }
-      this.view.set('changes');
-    } catch (e) {
-      this.alert.addServerFailure(e);
-    }
+  private replaceWith(entry: IManagedObject, text: string): void {
+    this.onText(text);
+    this.setOrigin({ source: { entryId: String(entry.id), name: String(entry['name'] ?? '') } });
+    this.view.set('changes');
   }
 
   async onUpload(input: HTMLInputElement): Promise<void> {
@@ -571,6 +577,7 @@ export class FilePaneComponent {
     input.value = '';
     if (picked) {
       this.onText(await picked.text());
+      this.setOrigin({ uploaded: picked.name });
       this.view.set('changes');
     }
   }
@@ -616,6 +623,7 @@ export class FilePaneComponent {
     const text = this.historyText();
     if (text !== undefined) {
       this.onText(text);
+      this.setOrigin({});
       this.view.set('changes');
     }
   }

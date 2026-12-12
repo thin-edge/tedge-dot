@@ -212,6 +212,7 @@ export class DeviceTabComponent implements OnInit {
       protocol: file?.file.protocol,
       isNew: draft?.isNew,
       source: draft?.source,
+      uploaded: draft?.uploaded,
     });
     if (handed.note) {
       this.notes.update(n => ({ ...n, [type]: handed.note }));
