@@ -1,0 +1,17 @@
+[package]
+name = "plugin-crashy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+tedge-dot-sdk = { path = "../sdk" }
+tedge-dot-plugin = { path = "../plugin" }
+async-trait = "0.1"
+serde_json = "1"
+time = "0.3"

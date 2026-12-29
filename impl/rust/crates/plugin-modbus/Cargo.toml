@@ -1,0 +1,15 @@
+[package]
+name = "plugin-modbus"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+tedge-dot-sdk = { path = "../sdk" }
+tedge-dot-plugin = { path = "../plugin" }
+connector-modbus = { path = "../connector-modbus" }

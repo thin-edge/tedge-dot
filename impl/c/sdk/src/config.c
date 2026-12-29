@@ -2651,6 +2651,10 @@ void tdot_config_replace(tdot_config_t *dst, tdot_config_t *src) {
     free(src);
 }
 
+cJSON *tdot_table_json(toml_table_t *t) {
+    return toml_to_json_table(t);
+}
+
 cJSON *tdot_point_address_json(const tdot_point_t *pt) {
     return pt->address ? toml_to_json_table(pt->address) : cJSON_CreateObject();
 }

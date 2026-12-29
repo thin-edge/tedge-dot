@@ -65,6 +65,7 @@ add_library(tedge_dot_sdk STATIC
   sdk/src/schedule.c
   sdk/src/watch.c
   sdk/src/factory.c
+  sdk/src/plugin_host.c
 )
 target_include_directories(tedge_dot_sdk PUBLIC sdk/include)
 # The version every module reports in its capability descriptor (contract §7).
@@ -74,7 +75,7 @@ target_compile_definitions(tedge_dot_sdk PUBLIC TDOT_VERSION="${PROJECT_VERSION}
 set(TDOT_BUILD_VERSION "${PROJECT_VERSION}" CACHE STRING "Version reported by --version")
 target_compile_definitions(tedge_dot_sdk PUBLIC TDOT_BUILD_VERSION="${TDOT_BUILD_VERSION}")
 target_link_libraries(tedge_dot_sdk PUBLIC tomlc99 PkgConfig::CJSON
-                      PkgConfig::MOSQUITTO m Threads::Threads)
+                      PkgConfig::MOSQUITTO m Threads::Threads ${CMAKE_DL_LIBS})
 
 # --- connectors ----------------------------------------------------------------
 if(TDOT_MODBUS)
@@ -318,6 +319,37 @@ endif()
 # --- binary ---------------------------------------------------------------------
 add_executable(tedge-dot src/main.c)
 target_link_libraries(tedge-dot PRIVATE tedge_dot_sdk)
+
+# --- plugins (PoC) ----------------------------------------------------------------
+# Connectors as shared libraries (sdk/include/tedge_dot/plugin.h). A plugin carries the few SDK
+# parts its connector uses, hidden, so it never depends on the host's symbols.
+option(TDOT_PLUGINS "Build the connector plugins" OFF)
+if(TDOT_PLUGINS)
+  pkg_check_modules(PLUGIN_MODBUS REQUIRED IMPORTED_TARGET libmodbus)
+  function(tdot_plugin name)
+    add_library(${name} MODULE ${ARGN} plugin-sdk/shim.c sdk/src/model.c sdk/src/decode.c
+                sdk/src/config.c sdk/src/report.c sdk/src/map.c sdk/src/measure.c sdk/src/log.c
+                sdk/src/concurrency.c third_party/tomlc99/toml.c)
+    set_target_properties(${name} PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden
+                          LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/plugins)
+    target_include_directories(${name} PRIVATE sdk/include plugin-sdk third_party/tomlc99)
+    target_compile_definitions(${name} PRIVATE TDOT_VERSION="${PROJECT_VERSION}"
+                               TDOT_BUILD_VERSION="${PROJECT_VERSION}")
+    target_compile_options(${name} PRIVATE -ffunction-sections -fdata-sections)
+    target_link_options(${name} PRIVATE -Wl,--gc-sections -Wl,--no-undefined -s)
+    target_link_libraries(${name} PRIVATE PkgConfig::CJSON m Threads::Threads)
+  endfunction()
+  tdot_plugin(modbus-c plugins/modbus.c connectors/modbus/connector_modbus.c)
+  target_link_libraries(modbus-c PRIVATE PkgConfig::PLUGIN_MODBUS)
+  tdot_plugin(two-c plugins/two.c connectors/modbus/connector_modbus.c
+              connectors/bench/connector_bench.c)
+  target_link_libraries(two-c PRIVATE PkgConfig::PLUGIN_MODBUS)
+  set_source_files_properties(connectors/bench/connector_bench.c PROPERTIES COMPILE_OPTIONS
+                              "-ffp-contract=off")
+  add_library(wrong-abi MODULE plugins/wrong_abi.c)
+  set_target_properties(wrong-abi PROPERTIES PREFIX ""
+                        LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/plugins)
+endif()
 
 # --- tests -----------------------------------------------------------------------
 enable_testing()

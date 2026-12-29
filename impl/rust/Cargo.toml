@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [workspace]
-members = ["crates/sdk", "crates/connector-modbus", "crates/connector-opcua", "crates/connector-canbus", "crates/connector-canopen", "crates/connector-profibus", "crates/connector-snmp", "crates/connector-aveva-pi", "crates/connector-bench", "crates/bench", "crates/ot-conformance"]
+members = ["crates/sdk", "crates/connector-modbus", "crates/connector-opcua", "crates/connector-canbus", "crates/connector-canopen", "crates/connector-profibus", "crates/connector-snmp", "crates/connector-aveva-pi", "crates/connector-bench", "crates/bench", "crates/ot-conformance", "crates/plugin", "crates/plugin-modbus", "crates/plugin-crashy"]
 # The fuzz crates build with cargo-fuzz (nightly, libFuzzer) and stay out of normal builds;
 # vendor/ holds patched copies of upstream crates (see the TEDGE-DOT-PATCH.md inside each).
 exclude = ["crates/sdk/fuzz", "crates/connector-snmp/fuzz", "crates/connector-aveva-pi/fuzz", "crates/connector-opcua/fuzz", "vendor/async-opcua-crypto", "vendor/snmp2"]
@@ -39,6 +39,7 @@ bench = ["dep:connector-bench"]
 
 [dependencies]
 tedge-dot-sdk = { path = "crates/sdk" }
+tedge-dot-plugin = { path = "crates/plugin", features = ["host"] }
 connector-modbus = { path = "crates/connector-modbus", optional = true }
 connector-opcua = { path = "crates/connector-opcua", optional = true }
 connector-canbus = { path = "crates/connector-canbus", optional = true }
@@ -53,6 +54,14 @@ toml = "0.8"
 serde_json = "1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Plugins only: as small as Rust gets without giving up panic recovery (unwinding).
+[profile.plugin]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
 
 [workspace.package]
 version = "0.1.1"

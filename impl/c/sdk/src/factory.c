@@ -39,7 +39,7 @@ tdot_connector_t *tdot_connector_factory(const char *protocol) {
     if (strcmp(protocol, "bench") == 0)
         return tdot_connector_bench_new();
 #endif
-    return NULL;
+    return tdot_plugin_connector_new(protocol);
 }
 
 int tdot_connector_configure(tdot_connector_t *conn, tdot_config_t *cfg, char *err,

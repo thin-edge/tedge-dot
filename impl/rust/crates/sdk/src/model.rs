@@ -85,7 +85,7 @@ pub enum Value {
 /// Scaling is an intrinsic property of a signal (point), not of a downstream flow, so the
 /// contract carries it as a point field and the SDK owns the math. Connectors apply it via
 /// [`Transform::apply`] right after primitive decode; non-numeric values pass through unchanged.
-#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Transform {
     pub multiplier: f64,

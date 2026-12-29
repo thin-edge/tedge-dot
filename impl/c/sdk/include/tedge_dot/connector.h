@@ -222,7 +222,10 @@ tdot_connector_t *tdot_connector_aveva_pi_new(void);
 tdot_connector_t *tdot_connector_bench_new(void);
 #endif
 
-/* Returns NULL when the protocol is unknown or compiled out. */
+/* The connector of a plugin (plugin.h) for `protocol`, or NULL when none provides it. */
+tdot_connector_t *tdot_plugin_connector_new(const char *protocol);
+
+/* Built-in connectors first, then plugins. Returns NULL when neither knows the protocol. */
 tdot_connector_t *tdot_connector_factory(const char *protocol);
 
 /* Configure `conn` with `cfg` through conn->configure, the one way every

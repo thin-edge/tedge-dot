@@ -1,0 +1,20 @@
+[package]
+name = "tedge-dot-plugin"
+version.workspace = true
+edition.workspace = true
+description = "Connector plugins for tedge-dot: the C interface, the loader, and the wrapper that exports a Rust Connector (PoC)"
+license.workspace = true
+repository.workspace = true
+
+[features]
+# The loader, for tedge-dot itself. A plugin does not need it.
+host = ["dep:libloading"]
+
+[dependencies]
+tedge-dot-sdk = { path = "../sdk" }
+async-trait = "0.1"
+libloading = { version = "0.8", optional = true }
+serde_json = "1"
+time = "0.3"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "time"] }
+tracing = "0.1"

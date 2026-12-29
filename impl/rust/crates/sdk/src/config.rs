@@ -3,11 +3,11 @@
 //! parsed by the connector module in `configure`.
 
 use crate::model::{DataType, Mode, Transform};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::time::Duration;
 
-#[derive(Clone, PartialEq, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct ConnectorConfig {
     pub connector: ConnectorSection,
     #[serde(default)]
@@ -37,7 +37,7 @@ impl ConnectorConfig {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ConnectorSection {
     pub protocol: String,
     /// The configured service name; read it through [`ConnectorSection::service_name`], which
@@ -97,7 +97,7 @@ pub struct ConnectorSection {
     pub max_inflight_total: Option<i64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MqttSection {
     #[serde(default = "default_mqtt_host")]
     pub host: String,
@@ -114,7 +114,7 @@ impl Default for MqttSection {
     }
 }
 
-#[derive(Clone, PartialEq, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 pub struct DeviceConfig {
     pub name: String,
     /// Protocol-specific device address (opaque to the contract).
@@ -225,7 +225,7 @@ pub fn redacted(value: &serde_json::Value) -> serde_json::Value {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PointConfig {
     pub id: String,
     #[serde(default)]

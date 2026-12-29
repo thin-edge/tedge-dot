@@ -1539,9 +1539,9 @@ fn build_connector(protocol: &str) -> Result<Box<dyn Connector>, String> {
         "aveva-pi" => Ok(connector_aveva_pi::factory()),
         #[cfg(feature = "bench")]
         "bench" => Ok(connector_bench::factory()),
-        other => Err(format!(
-            "protocol '{other}' is not compiled in (enable its cargo feature)"
-        )),
+        other => tedge_dot_plugin::host::connector(other).ok_or_else(|| {
+            format!("protocol '{other}' is not compiled in and no plugin provides it")
+        }),
     }
 }
 

@@ -414,6 +414,8 @@ char *tdot_config_root_json(const tdot_config_t *cfg);
  * one when it has none). For the capability descriptor's `methods` (contract
  * §7), which copies it without interpreting it. Caller frees (cJSON_Delete). */
 struct cJSON *tdot_point_address_json(const tdot_point_t *pt);
+/* Any table of the document as a JSON object. Caller frees (cJSON_Delete). */
+struct cJSON *tdot_table_json(toml_table_t *t);
 
 /* What a configuration was loaded from, as one JSON string: its document and
  * every point library it resolved, in load order. Two configurations with the

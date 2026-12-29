@@ -2311,6 +2311,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "19f132c84eca552bf34cab8ec81f1c1dcc229b811638f9d283dceabe58c5569e"
 
 [[package]]
+name = "plugin-crashy"
+version = "0.1.1"
+dependencies = [
+ "async-trait",
+ "serde_json",
+ "tedge-dot-plugin",
+ "tedge-dot-sdk",
+ "time",
+]
+
+[[package]]
+name = "plugin-modbus"
+version = "0.1.1"
+dependencies = [
+ "connector-modbus",
+ "tedge-dot-plugin",
+ "tedge-dot-sdk",
+]
+
+[[package]]
 name = "postcard"
 version = "1.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3246,6 +3266,7 @@ dependencies = [
  "connector-profibus",
  "connector-snmp",
  "serde_json",
+ "tedge-dot-plugin",
  "tedge-dot-sdk",
  "tokio",
  "toml",
@@ -3265,6 +3286,19 @@ dependencies = [
  "time",
  "tokio",
  "toml",
+]
+
+[[package]]
+name = "tedge-dot-plugin"
+version = "0.1.1"
+dependencies = [
+ "async-trait",
+ "libloading",
+ "serde_json",
+ "tedge-dot-sdk",
+ "time",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
